@@ -443,6 +443,9 @@ pub enum MzMLError {
 
 #[cfg(test)]
 mod test {
+    use super::{MzMLError, MzMLReader};
+    use sage_core::{mass::Tolerance, spectrum::Representation};
+
     #[tokio::test]
     async fn ms1_mobility_arrays() -> Result<(), MzMLError> {
         let array = |accession: &str, values: &[f64], unit: &str| {
@@ -486,10 +489,6 @@ mod test {
         }
         Ok(())
     }
-
-    use sage_core::{mass::Tolerance, spectrum::Representation};
-
-    use super::{MzMLError, MzMLReader};
 
     #[tokio::test]
     async fn parse_spectrum_issue_78() -> Result<(), MzMLError> {
