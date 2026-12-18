@@ -46,15 +46,10 @@ impl From<&str> for FileFormat {
 const BRUKER_EXTENSIONS: [&str; 5] = [".d", ".tdf", ".tdf_bin", "ms2", "raw"];
 
 fn is_bruker(path: &str) -> bool {
-    BRUKER_EXTENSIONS.iter().any(|ext| {
-        if path.ends_with(std::path::MAIN_SEPARATOR) {
-            path.strip_suffix(std::path::MAIN_SEPARATOR)
-                .unwrap()
-                .ends_with(ext)
-        } else {
-            path.ends_with(ext)
-        }
-    })
+    // A folder path may end in either separator ("run.d/" on Windows too), not only the
+    // platform's own (std::path::MAIN_SEPARATOR is '\\' on Windows).
+    let path = path.strip_suffix(['/', '\\']).unwrap_or(path);
+    BRUKER_EXTENSIONS.iter().any(|ext| path.ends_with(ext))
 }
 
 pub fn read_spectra(
@@ -181,5 +176,7 @@ mod test {
         assert_eq!(FileFormat::from("foo.tdf"), FileFormat::TDF);
         assert_eq!(FileFormat::from("./tomato/foo.d"), FileFormat::TDF);
         assert_eq!(FileFormat::from("./tomato/foo.d/"), FileFormat::TDF);
+        assert_eq!(FileFormat::from(r"C:\tomato\foo.d\"), FileFormat::TDF);
+        assert_eq!(FileFormat::from(r"C:\tomato\foo.d"), FileFormat::TDF);
     }
 }
