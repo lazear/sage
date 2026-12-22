@@ -39,6 +39,17 @@ impl Tolerance {
         rhs >= lo && rhs <= hi
     }
 
+    /// Mirror the tolerance around its center. Tolerances are defined relative
+    /// to the experimental mass, so this is needed to look up experimental
+    /// masses from a theoretical mass.
+    pub fn invert(self) -> Self {
+        match self {
+            Tolerance::Ppm(lo, hi) => Tolerance::Ppm(-hi, -lo),
+            Tolerance::Pct(lo, hi) => Tolerance::Pct(-hi, -lo),
+            Tolerance::Da(lo, hi) => Tolerance::Da(-hi, -lo),
+        }
+    }
+
     pub fn ppm_to_delta_mass(center: f32, ppm: f32) -> f32 {
         ppm * center / 1_000_000.0
     }
@@ -150,6 +161,23 @@ mod test {
         assert_eq!(
             Tolerance::Ppm(-50.0, 50.0).bounds(1000.0),
             (999.95, 1000.05)
+        );
+    }
+
+    #[test]
+    fn invert_tolerance() {
+        assert_eq!(
+            Tolerance::Ppm(-17.0, 4.0).invert(),
+            Tolerance::Ppm(-4.0, 17.0)
+        );
+        assert_eq!(
+            Tolerance::Pct(-2.0, 1.0).invert(),
+            Tolerance::Pct(-1.0, 2.0)
+        );
+        assert_eq!(Tolerance::Da(0.5, 1.5).invert(), Tolerance::Da(-1.5, -0.5));
+        assert_eq!(
+            Tolerance::Ppm(-10.0, 10.0).invert(),
+            Tolerance::Ppm(-10.0, 10.0)
         );
     }
 }
