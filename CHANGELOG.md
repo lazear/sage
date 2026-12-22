@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Picked protein FDR now correctly uses only proteotypic peptides for competition
 - Fixed bug in MS1 picked-precursor FDR where target and decoy q-values were not distinguished when assigning them to peaks
 - Fixed bug in candidate score ordering that could retain lower-scoring peptide matches during prefiltering
+- Asymmetric `fragment_tol` windows were applied with opposite signs during candidate lookup and scoring. They are now always relative to the experimental mass, like `precursor_tol`.
 - Track charges on deisotoped ions to correctly report fragment charges and m/z in matched fragment annotations
 
 ### Breaking Changes

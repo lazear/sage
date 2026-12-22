@@ -627,7 +627,7 @@ impl<'db> Scorer<'db> {
                     &query.masses,
                     &query.intensities,
                     frag.monoisotopic_mass / charge as f32,
-                    self.fragment_tol,
+                    self.fragment_tol.invert(),
                     None,
                 ) {
                     to_remove.push((
@@ -737,7 +737,7 @@ impl<'db> Scorer<'db> {
                     &query.masses,
                     &query.intensities,
                     mz,
-                    self.fragment_tol,
+                    self.fragment_tol.invert(),
                     None,
                 ) {
                     let peak_mass = query.masses[peak_idx];
