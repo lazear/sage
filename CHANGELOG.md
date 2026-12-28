@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CITATION.cff file
 
 ### Fixed
+- Picked peptide, protein and protein group q-values were all 1.0 when fewer than two decoys won their competition, e.g. when searching a small database. Decoys are now counted in this case.
 - Use neutral NH3 mass in c, x, and non-radical z fragment calculations.
 - Handle negative mass errors for .pin files
 - Extract precursor m/z from 'isolation window target m/z' if missing
