@@ -143,6 +143,12 @@ pub struct Estimator {
 }
 
 impl Estimator {
+    /// Could the model be fit? Kernel density estimation needs at least two
+    /// different scores from both the targets and the decoys.
+    pub fn is_finite(&self) -> bool {
+        self.bins.iter().all(|pep| pep.is_finite())
+    }
+
     /// Calculate the posterior error probability for a given score, under the
     /// pre-fit non-parametric probability model.
     pub fn posterior_error(&self, score: f64) -> f64 {

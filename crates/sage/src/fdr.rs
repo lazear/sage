@@ -68,20 +68,31 @@ impl<Ix: Default + Send> Competition<Ix> {
         B: BuildHasher + Default + Send,
     {
         let estimator = Self::fit_kde(&scores);
+        // When nearly every target beats its decoy, too few decoys are left to
+        // fit a distribution. Count the winning decoys instead, unless the
+        // search had no decoys at all: FDR can't be estimated in that case.
+        let count_decoys =
+            !estimator.is_finite() && scores.values().any(|comp| comp.reverse_ix.is_some());
         let mut scores = scores
             .into_par_iter()
             .flat_map(|(_, comp)| {
+                let decoy_won = comp.is_decoy();
                 [
-                    (comp.foward_ix, false, comp.forward),
-                    (comp.reverse_ix, true, comp.reverse),
+                    (comp.foward_ix, false, comp.forward, false),
+                    (comp.reverse_ix, true, comp.reverse, decoy_won),
                 ]
             })
-            .filter_map(|(ix, decoy, score)| {
+            .filter_map(|(ix, decoy, score, decoy_won)| {
+                let pep = match count_decoys {
+                    true => decoy_won as u8 as f32,
+                    false => estimator.posterior_error(score as f64) as f32,
+                };
+                // `q` holds the PEP until it is replaced below
                 ix.map(|ix| Row {
                     ix,
                     decoy,
                     score,
-                    q: 1.0,
+                    q: pep,
                 })
             })
             .collect::<Vec<Row<Ix>>>();
@@ -91,10 +102,8 @@ impl<Ix: Default + Send> Competition<Ix> {
         let mut decoy = 1.0;
         let mut target = 0.0;
         for score in scores.iter_mut() {
-            let pep = estimator.posterior_error(score.score as f64) as f32;
-
             // Cumulative sum of PEP ~ # of decoys
-            decoy += pep;
+            decoy += score.q;
             if !score.decoy {
                 target += 1.0;
             }
@@ -307,4 +316,59 @@ pub fn picked_precursor(
         peak.q_value = scores[ix];
     });
     passing
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One competition per item, with the scores of the target and its decoy
+    fn q_values(scores: &[(f32, Option<f32>)]) -> (FnvHashMap<String, f32>, usize) {
+        let map = scores
+            .iter()
+            .enumerate()
+            .map(|(ix, &(forward, reverse))| {
+                let comp = Competition {
+                    forward,
+                    foward_ix: Some(format!("{}", ix)),
+                    reverse: reverse.unwrap_or(f32::MIN),
+                    reverse_ix: reverse.map(|_| format!("rev_{}", ix)),
+                };
+                (ix, comp)
+            })
+            .collect::<FnvHashMap<_, _>>();
+        Competition::assign_q_value(map, 0.01)
+    }
+
+    #[test]
+    fn every_target_beats_its_decoy() {
+        let scores = (0..200)
+            .map(|ix| (10.0 + ix as f32, Some(ix as f32 / 100.0)))
+            .collect::<Vec<_>>();
+        let (q, passing) = q_values(&scores);
+        assert_eq!(passing, 200);
+        assert!((0..200).all(|ix| q[&ix.to_string()] == 1.0 / 200.0));
+    }
+
+    #[test]
+    fn single_decoy_wins() {
+        let mut scores = (0..400)
+            .map(|ix| (10.0 + ix as f32, Some(ix as f32 / 100.0)))
+            .collect::<Vec<_>>();
+        // The decoy outscores the 100 targets below it
+        scores.push((1.0, Some(109.5)));
+        let (q, passing) = q_values(&scores);
+        assert_eq!(passing, 401);
+        assert_eq!(q["399"], 1.0 / 300.0);
+        assert_eq!(q["100"], 1.0 / 300.0);
+        assert_eq!(q["99"], 2.0 / 401.0);
+    }
+
+    #[test]
+    fn no_decoys_in_search() {
+        let scores = (0..200).map(|ix| (ix as f32, None)).collect::<Vec<_>>();
+        let (q, passing) = q_values(&scores);
+        assert_eq!(passing, 0);
+        assert!(q.values().all(|&q| q == 1.0));
+    }
 }
